@@ -1,0 +1,66 @@
+name: Build mGBA 3DS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - name: Install build prerequisites
+        run: |
+          apt-get update
+          apt-get install -y git cmake make curl unzip xxd
+
+      - uses: actions/checkout@v4
+
+      - name: Apply Enhancements patch (if present)
+        run: |
+          if [ -f mgba-enhancements.patch ]; then
+            git apply --verbose mgba-enhancements.patch
+          else
+            echo "No mgba-enhancements.patch found, building stock mGBA"
+          fi
+
+      - name: Install devkitPro 3DS libraries and tools
+        run: |
+          dkp-pacman -Syu --noconfirm
+          dkp-pacman -S --noconfirm 3ds-dev general-tools
+
+      - name: Install makerom and bannertool
+        run: |
+          curl -sSL -o makerom.zip https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-ubuntu_x86_64.zip
+          unzip -o makerom.zip makerom
+          install -m 755 makerom /usr/local/bin/makerom
+          curl -sSL -o bannertool.tar.gz https://github.com/carstene1ns/3ds-bannertool/releases/download/1.2.3/bannertool-1.2.3-linux.tar.gz
+          tar xzf bannertool.tar.gz
+          install -m 755 bannertool-1.2.3-linux/bannertool /usr/local/bin/bannertool
+
+      - name: Configure
+        run: |
+          export PATH="$DEVKITPRO/tools/bin:$DEVKITARM/bin:$PATH"
+          mkdir build
+          cd build
+          cmake -DCMAKE_TOOLCHAIN_FILE=../src/platform/3ds/CMakeToolchain.txt -DCMAKE_BUILD_TYPE=Release ..
+
+      - name: Build
+        run: |
+          export PATH="$DEVKITPRO/tools/bin:$DEVKITARM/bin:$PATH"
+          cd build
+          make -j"$(nproc)"
+
+      - name: Collect outputs
+        run: |
+          mkdir dist
+          find build -name 'mgba.cia' -exec cp {} dist/ \;
+          find build -name 'mgba.3dsx' -exec cp {} dist/ \;
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mgba-3ds
+          path: dist/
+          if-no-files-found: error
