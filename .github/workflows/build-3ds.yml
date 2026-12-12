@@ -13,7 +13,7 @@ jobs:
       - name: Install build prerequisites
         run: |
           apt-get update
-          apt-get install -y git cmake make curl unzip xxd
+          apt-get install -y git cmake make curl unzip xxd build-essential
 
       - uses: actions/checkout@v5
 
@@ -33,14 +33,21 @@ jobs:
           dkp-pacman -S --noconfirm --needed general-tools || true
           ls "$DEVKITPRO/tools/bin"
 
-      - name: Install makerom and bannertool
+      - name: Build makerom and bannertool from source
         run: |
-          curl -sSL -o makerom.zip https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-ubuntu_x86_64.zip
-          unzip -o makerom.zip makerom
-          install -m 755 makerom /usr/local/bin/makerom
-          curl -sSL -o bannertool.tar.gz https://github.com/carstene1ns/3ds-bannertool/releases/download/1.2.3/bannertool-1.2.3-linux.tar.gz
+          set -e
+          mkdir -p /tmp/tools && cd /tmp/tools
+          curl -sSL -o makerom.tar.gz https://github.com/3DSGuy/Project_CTR/archive/refs/tags/makerom-v0.19.0.tar.gz
+          tar xzf makerom.tar.gz
+          make -C Project_CTR-makerom-v0.19.0/makerom deps -j"$(nproc)"
+          make -C Project_CTR-makerom-v0.19.0/makerom -j"$(nproc)"
+          install -m 755 Project_CTR-makerom-v0.19.0/makerom/bin/makerom /usr/local/bin/makerom
+          curl -sSL -o bannertool.tar.gz https://github.com/carstene1ns/3ds-bannertool/releases/download/1.2.3/bannertool-1.2.3.tar.gz
           tar xzf bannertool.tar.gz
-          install -m 755 bannertool-1.2.3-linux/bannertool /usr/local/bin/bannertool
+          cmake -S bannertool-1.2.3 -B bannertool-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build bannertool-build -j"$(nproc)"
+          install -m 755 bannertool-build/bannertool /usr/local/bin/bannertool
+          makerom -version || true
 
       - name: Configure
         run: |
