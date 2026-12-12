@@ -15,7 +15,7 @@ jobs:
           apt-get update
           apt-get install -y git cmake make curl unzip xxd
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Apply Enhancements patch (if present)
         run: |
@@ -27,8 +27,11 @@ jobs:
 
       - name: Install devkitPro 3DS libraries and tools
         run: |
-          dkp-pacman -Syu --noconfirm
-          dkp-pacman -S --noconfirm 3ds-dev general-tools
+          set -x
+          dkp-pacman -Sy --noconfirm
+          dkp-pacman -S --noconfirm --needed 3ds-dev || dkp-pacman -S --noconfirm --needed libctru citro3d citro2d 3dstools tex3ds picasso
+          dkp-pacman -S --noconfirm --needed general-tools || true
+          ls "$DEVKITPRO/tools/bin"
 
       - name: Install makerom and bannertool
         run: |
